@@ -1,6 +1,6 @@
 use crate::{InferenceEngine, LibtashkeelError, LibtashkeelResult};
 use ndarray::{Array1, Array2};
-use ort::{session::{Session, builder::GraphOptimizationLevel,}};
+use ort::{GraphOptimizationLevel, Session};
 use std::path::Path;
 
 impl From<ort::Error> for LibtashkeelError {
@@ -23,11 +23,19 @@ fn ort_session_run(
     let input_length = Array1::<i64>::from_iter([seq_length as i64]);
 
     let (target_ids, logits): (Vec<u8>, Vec<f32>) = {
+        use ort::value::Value;
+// تحويل المصفوفات إلى ort::Value أولاً
+        let input_ids_val = Value::from_array(input_ids)?;
+        let diac_ids_val = Value::from_array(diac_ids)?;
+        let input_length_val = Value::from_array(input_length)?;
+
+// تمرير القيم المحولة (دون علامة ? إذا كانت الماكرو لا ترجع Result)
         let inputs = ort::inputs![
-            input_ids,
-            diac_ids,
-            input_length,
-        ]?;
+            input_ids_val,
+            diac_ids_val,
+            input_length_val,
+        ]; 
+
         let outputs = session.run(inputs)?;
         let target_ids = outputs[0].try_extract_tensor::<u8>()?;
         let logits = outputs[1].try_extract_tensor::<f32>()?;
